@@ -53,6 +53,45 @@ VOICES = {
 }
 
 SESSIONS: Dict[str, List[Dict[str, Any]]] = {}
+GROQ_MODELS_CACHE: Dict[str, List[str]] = {}
+ACTIVE_GROQ_MODEL: str = ""
+
+GROQ_PREF_ORDER = [
+    "openai/gpt-oss-120b",
+    "qwen/qwen3-32b",
+    "meta-llama/llama-4-scout-17b-16e-instruct",
+    "llama-3.3-70b-versatile",
+    "openai/gpt-oss-20b",
+    "llama-3.1-8b-instant",
+]
+GROQ_SKIP_KEYWORDS = ("whisper", "guard", "tts", "orpheus", "embed", "safeguard", "compound", "playai")
+
+
+async def get_groq_chat_models(client: httpx.AsyncClient, key: str) -> List[str]:
+    if key in GROQ_MODELS_CACHE and GROQ_MODELS_CACHE[key]:
+        return GROQ_MODELS_CACHE[key]
+    available: List[str] = []
+    try:
+        mr = await client.get(
+            "https://api.groq.com/openai/v1/models",
+            headers={"Authorization": f"Bearer {key}"},
+        )
+        if mr.status_code == 200:
+            for item in mr.json().get("data", []):
+                mid = item.get("id", "")
+                if mid and not any(bad in mid.lower() for bad in GROQ_SKIP_KEYWORDS):
+                    available.append(mid)
+    except Exception:
+        pass
+
+    ordered = [m for m in GROQ_PREF_ORDER if m in available]
+    for m in available:
+        if m not in ordered:
+            ordered.append(m)
+    if not ordered:
+        ordered = list(GROQ_PREF_ORDER)
+    GROQ_MODELS_CACHE[key] = ordered
+    return ordered
 
 
 def load_config() -> Dict[str, Any]:
@@ -316,25 +355,38 @@ async def run_cloud_agent(user_msg: str, history: List[Dict[str, Any]], cfg: Dic
                 r.raise_for_status()
                 raw = r.json()["candidates"][0]["content"]["parts"][0]["text"]
             elif provider == "groq":
+                global ACTIVE_GROQ_MODEL
                 url = "https://api.groq.com/openai/v1/chat/completions"
                 headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-                payload = {
-                    "model": "llama-3.3-70b-versatile",
-                    "messages": [
-                        {"role": "system", "content": AGENT_SYSTEM_PROMPT},
-                        {"role": "user", "content": prompt},
-                    ],
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.6,
-                    "max_tokens": 4096,
-                }
-                r = await client.post(url, headers=headers, json=payload)
-                if r.status_code == 400:
-                    # Fallback without strict JSON mode if model produced long HTML
-                    payload.pop("response_format", None)
+                models_to_try = await get_groq_chat_models(client, key)
+                last_err = None
+                raw = None
+                for model_id in models_to_try[:5]:
+                    payload = {
+                        "model": model_id,
+                        "messages": [
+                            {"role": "system", "content": AGENT_SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        "response_format": {"type": "json_object"},
+                        "temperature": 0.6,
+                        "max_tokens": 4096,
+                    }
                     r = await client.post(url, headers=headers, json=payload)
-                r.raise_for_status()
-                raw = r.json()["choices"][0]["message"]["content"]
+                    if r.status_code == 400:
+                        payload.pop("response_format", None)
+                        r = await client.post(url, headers=headers, json=payload)
+                    if r.status_code in (404, 403, 429):
+                        last_err = r
+                        continue
+                    r.raise_for_status()
+                    ACTIVE_GROQ_MODEL = model_id
+                    raw = r.json()["choices"][0]["message"]["content"]
+                    break
+                if raw is None:
+                    if last_err is not None:
+                        last_err.raise_for_status()
+                    return {"reply": "⚠️ Groq hisobingizda faol chat modeli topilmadi. API kalit ruxsatlarini tekshiring.", "tool_calls": []}
             else:
                 return None
 
@@ -534,6 +586,8 @@ async def api_set_config(req: CfgReq):
     data = req.model_dump(exclude_none=True)
     if data.get("api_key") == "":
         data.pop("api_key", None)
+    else:
+        GROQ_MODELS_CACHE.clear()
     cfg.update(data)
     save_config(cfg)
     return {"ok": True, "site_name": cfg["site_name"], "provider": cfg["provider"], "has_api_key": bool(cfg.get("api_key"))}
