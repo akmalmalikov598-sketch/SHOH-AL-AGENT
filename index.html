@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShohAI Studio — Autonomous AI Agent Website</title>
+  <style>
+    :root {
+      --bg: #070812;
+      --sidebar: #0c0e1d;
+      --panel: #101326;
+      --card: rgba(24, 28, 54, 0.84);
+      --border: rgba(255, 255, 255, 0.10);
+      --accent: #6366f1;
+      --cyan: #38bdf8;
+      --gold: #fbbf24;
+      --pink: #ec4899;
+      --green: #4ade80;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 54px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px;
+      background: rgba(12, 14, 29, 0.94);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-ico {
+      width: 34px; height: 34px; border-radius: 11px;
+      background: linear-gradient(135deg, #6366f1, #ec4899, #fbbf24);
+      display: grid; place-items: center; font-size: 18px;
+      box-shadow: 0 4px 16px rgba(99, 102, 241, 0.45);
+    }
+    .brand-name { font-weight: 900; font-size: 16px; letter-spacing: 0.2px; }
+    .agent-pill {
+      font-size: 10px; font-weight: 900; letter-spacing: 0.8px;
+      background: rgba(56, 189, 248, 0.16); color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .top-right { display: flex; align-items: center; gap: 8px; }
+    .engine-pill {
+      font-size: 11.5px; font-weight: 800;
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(251, 191, 36, 0.15); border: 1px solid rgba(251, 191, 36, 0.42);
+      color: #fde047;
+    }
+    .engine-pill.live { background: rgba(74, 222, 128, 0.15); border-color: rgba(74, 222, 128, 0.45); color: #86efac; }
+    .tbtn {
+      background: rgba(255, 255, 255, 0.07); border: 1px solid var(--border);
+      color: var(--text); padding: 6px 12px; border-radius: 10px;
+      font-size: 12.5px; font-weight: 800; cursor: pointer;
+    }
+    .tbtn:hover { background: rgba(99, 102, 241, 0.28); border-color: var(--accent); }
+
+    /* 3-Pane Studio Layout */
+    .studio {
+      flex: 1; display: grid;
+      grid-template-columns: 235px 1fr 42%;
+      overflow: hidden;
+    }
+    @media (max-width: 980px) {
+      .studio { grid-template-columns: 1fr; }
+      .sidebar, .preview-pane { display: none; }
+      .studio.show-files .sidebar { display: flex; position: fixed; inset: 54px 0 0 0; z-index: 40; }
+      .studio.show-preview .preview-pane { display: flex; position: fixed; inset: 54px 0 0 0; z-index: 40; }
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 12px; gap: 12px; overflow: hidden;
+    }
+    .new-chat-btn {
+      width: 100%; padding: 10px 12px; border-radius: 12px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border: none; color: #fff; font-weight: 900; font-size: 13px;
+      cursor: pointer; box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+    }
+    .sb-label {
+      font-size: 11px; font-weight: 900; letter-spacing: 1.2px;
+      color: var(--muted); text-transform: uppercase;
+      display: flex; justify-content: space-between;
+    }
+    .file-list {
+      flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+    }
+    .file-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid transparent;
+      border-radius: 10px; padding: 8px 9px; cursor: pointer; font-size: 12.5px;
+    }
+    .file-item:hover, .file-item.active {
+      background: rgba(99, 102, 241, 0.18); border-color: rgba(99, 102, 241, 0.45);
+    }
+    .fi-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+    .fi-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+    .fi-del {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 12px; padding: 2px 5px; border-radius: 6px;
+    }
+    .fi-del:hover { background: rgba(244, 63, 94, 0.25); color: #fda4af; }
+    .empty-files { font-size: 12px; color: var(--muted); text-align: center; padding: 18px 8px; }
+
+    /* Center Chat Area */
+    .chat-pane {
+      display: flex; flex-direction: column; overflow: hidden;
+      background: radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.14), transparent 50%);
+    }
+    .messages {
+      flex: 1; overflow-y: auto; padding: 18px 20px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .welcome {
+      margin: auto; max-width: 560px; text-align: center; padding: 14px;
+    }
+    .welcome h1 {
+      font-size: 28px; font-weight: 900; margin-bottom: 8px;
+      background: linear-gradient(90deg, #fff, #7dd3fc, #fde047);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .welcome p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
+    .starter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; text-align: left; }
+    .starter {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px; color: #fff; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .starter:hover { border-color: var(--cyan); transform: translateY(-2px); background: rgba(36, 42, 82, 0.9); }
+    .starter b { display: block; font-size: 13px; margin-bottom: 3px; }
+    .starter span { font-size: 11.5px; color: var(--muted); }
+
+    .msg-row { display: flex; flex-direction: column; gap: 8px; max-width: 780px; width: 100%; margin: 0 auto; }
+    .bubble {
+      padding: 13px 16px; border-radius: 16px; font-size: 14px; line-height: 1.6;
+    }
+    .bubble.user {
+      align-self: flex-end; max-width: 82%;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff; border-bottom-right-radius: 4px;
+    }
+    .bubble.assistant {
+      align-self: flex-start; width: 100%;
+      background: var(--card); border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .bubble pre {
+      background: #060916; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px; overflow-x: auto; margin: 8px 0; font-size: 12.5px; color: #7dd3fc;
+    }
+    .bubble code { background: rgba(56,189,248,0.14); padding: 1px 6px; border-radius: 6px; font-size: 13px; color: #7dd3fc; }
+    .bubble pre code { background: none; padding: 0; }
+
+    /* Agent Tool Execution Cards */
+    .tool-card {
+      background: rgba(8, 12, 28, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.30);
+      border-radius: 13px; padding: 10px 12px;
+      font-size: 12.5px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .tc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .tc-left { display: flex; align-items: center; gap: 8px; font-weight: 800; color: #e0f2fe; }
+    .tc-ok { font-size: 11px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: rgba(74, 222, 128, 0.16); color: #4ade80; }
+    .tc-open {
+      background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; border: none;
+      border-radius: 8px; padding: 4px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .tc-out {
+      background: #040712; border-radius: 8px; padding: 8px 10px;
+      font-family: monospace; font-size: 12px; color: #a5f3fc;
+      white-space: pre-wrap; max-height: 180px; overflow-y: auto;
+    }
+    .tc-links { display: flex; flex-direction: column; gap: 5px; }
+    .tc-link { color: #7dd3fc; text-decoration: none; font-weight: 700; }
+    .tc-link:hover { text-decoration: underline; }
+
+    /* Composer */
+    .composer-wrap {
+      padding: 12px 16px 16px;
+      border-top: 1px solid var(--border);
+      background: rgba(10, 12, 24, 0.92);
+    }
+    .composer {
+      max-width: 780px; margin: 0 auto;
+      display: flex; align-items: center; gap: 8px;
+      background: #131730; border: 1.5px solid rgba(99, 102, 241, 0.42);
+      border-radius: 16px; padding: 6px 8px;
+    }
+    .composer input {
+      flex: 1; background: none; border: none; color: #fff;
+      font-size: 14.5px; padding: 8px 10px; outline: none;
+    }
+    .mic-btn {
+      width: 38px; height: 38px; border-radius: 11px; border: none;
+      background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 17px; cursor: pointer;
+    }
+    .mic-btn.on { background: #ef4444; }
+    .send-btn {
+      height: 38px; padding: 0 16px; border-radius: 11px; border: none;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #fff; font-weight: 900; font-size: 13.5px; cursor: pointer;
+    }
+    .send-btn:disabled { opacity: 0.5; cursor: wait; }
+
+    /* Right Live Preview Pane */
+    .preview-pane {
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .pv-head {
+      padding: 10px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(8, 10, 22, 0.85);
+    }
+    .pv-title { font-size: 13px; font-weight: 900; color: #7dd3fc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pv-actions { display: flex; gap: 6px; }
+    .pv-body { flex: 1; position: relative; overflow: auto; display: flex; flex-direction: column; }
+    .pv-empty {
+      margin: auto; text-align: center; padding: 30px; color: var(--muted); font-size: 13.5px; max-width: 300px;
+    }
+    .pv-empty .big { font-size: 44px; margin-bottom: 10px; }
+    .pv-iframe { width: 100%; height: 100%; border: none; background: #fff; }
+    .pv-img-wrap { margin: auto; padding: 18px; text-align: center; }
+    .pv-img-wrap img { max-width: 100%; max-height: 75vh; border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,0.6); }
+    .pv-audio-wrap {
+      margin: auto; padding: 28px; text-align: center;
+      background: var(--card); border: 1px solid var(--border); border-radius: 22px; width: 90%; max-width: 360px;
+    }
+    .pv-audio-wrap audio { width: 100%; margin-top: 14px; }
+    .pv-code {
+      padding: 16px; font-family: monospace; font-size: 12.5px; line-height: 1.55;
+      color: #cbd5e1; white-space: pre-wrap; word-break: break-word;
+    }
+
+    /* Settings Modal */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(4, 6, 16, 0.82); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-bg.hidden { display: none; }
+    .modal {
+      width: 100%; max-width: 440px; background: #10142a;
+      border: 1.5px solid rgba(99, 102, 241, 0.55); border-radius: 20px;
+      padding: 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal h3 { font-size: 17px; font-weight: 900; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); font-weight: 700; }
+    .field input, .field select {
+      background: #080b18; border: 1px solid var(--border);
+      color: #fff; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; outline: none;
+    }
+    .m-note { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .m-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+    .mob-only { display: none; }
+    @media (max-width: 980px) { .mob-only { display: inline-block; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-ico">⚡</div>
+      <div class="brand-name" id="site-title">ShohAI Studio</div>
+      <span class="agent-pill">AGENT MODE</span>
+    </div>
+    <div class="top-right">
+      <span class="engine-pill" id="engine-badge">⚡ DEMO AGENT</span>
+      <button class="tbtn mob-only" id="mob-files">📁 Fayllar</button>
+      <button class="tbtn mob-only" id="mob-preview">👁 Preview</button>
+      <button class="tbtn" id="open-settings">⚙ Sozlamalar</button>
+    </div>
+  </header>
+
+  <div class="studio" id="studio">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <button class="new-chat-btn" id="new-chat">+ Yangi suhbat</button>
+      <div class="sb-label"><span>📁 WORKSPACE FAYLLARI</span><span id="file-cnt">0</span></div>
+      <div class="file-list" id="file-list">
+        <div class="empty-files">Hali fayl yaratilmagan. Agentga sayt, rasm yoki ovoz yasashni buyuring!</div>
+      </div>
+    </aside>
+
+    <!-- CENTER CHAT -->
+    <main class="chat-pane">
+      <div class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          <h1>Xuddi Arena.ai kabi o'z AI Agentingiz!</h1>
+          <p>Savol bering, sayt yasating, rasm chizdiring, o'zbekcha ovoz yaratdiring, Python kodini ishlating yoki internetdan qidiring — natija o'ng tomonda jonli ochiladi!</p>
+          <div class="starter-grid">
+            <button class="starter" data-prompt="Kosmik o'yinlar do'koni uchun chiroyli sayt yasa">
+              <b>🌐 Sayt yaratish</b>
+              <span>Tayyor HTML/CSS/JS + Live Preview</span>
+            </button>
+            <button class="starter" data-prompt="Kelajakdagi oltin kosmik shahar rasmini chiz">
+              <b>🎨 AI Rasm chizish</b>
+              <span>Yuqori sifatli tasvir generatsiya</span>
+            </button>
+            <button class="starter" data-prompt="Ovoz yarat: Assalomu alaykum! Mening shaxsiy ShohAI saytimga xush kelibsiz!">
+              <b>🎙 O'zbekcha Neural Ovoz</b>
+              <span>Haqiqiy diktor ovozida MP3 audio</span>
+            </button>
+            <button class="starter" data-prompt="Python kod yozib Fibonachchi sonlarini hisobla">
+              <b>🐍 Python Sandbox</b>
+              <span>Kodni yozadi va jonli ishga tushiradi</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer-wrap">
+        <div class="composer">
+          <button class="mic-btn" id="mic-btn" title="Ovoz bilan gapirish">🎙</button>
+          <input id="msg-input" placeholder="Agentga istalgan vazifa bering... (masalan: Kosmik sayt yasa)" autocomplete="off" />
+          <button class="send-btn" id="send-btn">Yuborish →</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT LIVE PREVIEW -->
+    <aside class="preview-pane">
+      <div class="pv-head">
+        <span class="pv-title" id="pv-title">👁 Live Preview & Fayl Ko'rish</span>
+        <div class="pv-actions">
+          <button class="tbtn" id="pv-mode-btn" style="display:none">💻 Kod</button>
+          <a class="tbtn" id="pv-dl-btn" style="display:none;text-decoration:none" download>⬇ Yuklab olish</a>
+          <button class="tbtn mob-only" id="mob-close-pv">✕</button>
+        </div>
+      </div>
+      <div class="pv-body" id="pv-body">
+        <div class="pv-empty">
+          <div class="big">✨</div>
+          <b>Jonli natija shu yerda ko'rinadi</b>
+          <p style="margin-top:6px">Agent yaratgan saytlar, AI rasmlar, MP3 ovozlar va kodlar avtomatik ochiladi.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-bg hidden" id="settings-modal">
+    <div class="modal">
+      <h3>⚙ ShohAI Studio — AI Dvigatel Sozlamalari</h3>
+      <div class="field">
+        <label>Saytingiz nomi</label>
+        <input id="cfg-name" placeholder="ShohAI Studio" />
+      </div>
+      <div class="field">
+        <label>AI Modeli (To'liq Super-Agent rejimi uchun)</label>
+        <select id="cfg-provider">
+          <option value="none">Kalitsiz (O'rnatilgan Demo Agent)</option>
+          <option value="gemini">Google Gemini 2.5 Flash (BEPUL — aistudio.google.com)</option>
+          <option value="groq">Groq Llama-3.3 70B (BEPUL — console.groq.com)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>API Kalit</label>
+        <input id="cfg-key" type="password" placeholder="API kalitni kiriting (yoki bo'sh qoldiring)" />
+      </div>
+      <p class="m-note">
+        💡 <b>Render.com</b> ga qo'yganda Environment Variables ichiga <code>GEMINI_API_KEY</code> (yoki <code>GROQ_API_KEY</code>) ni bir marta kiritib qo'ysangiz, saytingizga kirgan barcha foydalanuvchilar uchun cheksiz Super-Agent ishlaydi!
+      </p>
+      <div class="m-actions">
+        <button class="tbtn" id="cfg-close">Bekor qilish</button>
+        <button class="send-btn" id="cfg-save">💾 Saqlash</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let sessionId = "s_" + Math.random().toString(36).slice(2, 9);
+    let currentPreview = null;
+    let showHtmlAsCode = false;
+
+    function esc(s) {
+      return (s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    }
+
+    function renderMd(txt) {
+      let h = esc(txt);
+      h = h.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => `<pre><code>${code}</code></pre>`);
+      h = h.replace(/`([^`]+)`/g, "<code>$1</code>");
+      h = h.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      h = h.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+      h = h.replace(/\n/g, "<br>");
+      return h;
+    }
+
+    function fileIcon(type) {
+      return { html: "🌐", image: "🎨", audio: "🎙", code: "🐍", text: "📄" }[type] || "📄";
+    }
+
+    function renderFiles(files) {
+      document.getElementById("file-cnt").textContent = files.length;
+      const box = document.getElementById("file-list");
+      if (!files.length) {
+        box.innerHTML = `<div class="empty-files">Hali fayl yaratilmagan. Agentga sayt, rasm yoki ovoz yasashni buyuring!</div>`;
+        return;
+      }
+      box.innerHTML = files.map(f => `
+        <div class="file-item ${currentPreview && currentPreview.name === f.name ? "active" : ""}" data-fname="${esc(f.name)}" data-ftype="${f.type}">
+          <div class="fi-left"><span>${fileIcon(f.type)}</span><span class="fi-name">${esc(f.name)}</span></div>
+          <button class="fi-del" data-del="${esc(f.name)}" title="O'chirish">✕</button>
+        </div>
+      `).join("");
+
+      box.querySelectorAll(".file-item").forEach(el => {
+        el.onclick = (e) => {
+          if (e.target.dataset.del) return;
+          openPreview(el.dataset.fname, el.dataset.ftype);
+          document.getElementById("studio").classList.remove("show-files");
+          if (window.innerWidth <= 980) document.getElementById("studio").classList.add("show-preview");
+        };
+      });
+      box.querySelectorAll(".fi-del").forEach(btn => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          const r = await fetch(`/api/files/${encodeURIComponent(btn.dataset.del)}`, { method: "DELETE" });
+          const d = await r.json();
+          renderFiles(d.files || []);
+        };
+      });
+    }
+
+    async function openPreview(filename, ftype) {
+      if (!ftype) {
+        const ext = filename.split(".").pop().toLowerCase();
+        ftype = ["html", "htm"].includes(ext) ? "html" : ["png", "jpg", "jpeg", "svg", "webp"].includes(ext) ? "image" : ["mp3", "wav", "ogg"].includes(ext) ? "audio" : "code";
+      }
+      currentPreview = { name: filename, type: ftype };
+      showHtmlAsCode = false;
+      const url = `/api/files/${encodeURIComponent(filename)}?t=${Date.now()}`;
+      document.getElementById("pv-title").textContent = `${fileIcon(ftype)} ${filename}`;
+      const dl = document.getElementById("pv-dl-btn");
+      dl.href = url; dl.download = filename; dl.style.display = "inline-block";
+      const modeBtn = document.getElementById("pv-mode-btn");
+      modeBtn.style.display = ftype === "html" ? "inline-block" : "none";
+      modeBtn.textContent = "💻 Kod";
+
+      const body = document.getElementById("pv-body");
+      if (ftype === "html") {
+        body.innerHTML = `<iframe class="pv-iframe" sandbox="allow-scripts" src="${url}"></iframe>`;
+      } else if (ftype === "image") {
+        body.innerHTML = `<div class="pv-img-wrap"><img src="${url}" alt="${esc(filename)}" /></div>`;
+      } else if (ftype === "audio") {
+        body.innerHTML = `
+          <div class="pv-audio-wrap">
+            <div style="font-size:48px">🎙</div>
+            <h3 style="margin-top:8px">${esc(filename)}</h3>
+            <p style="font-size:12px;color:#94a3b8;margin-top:4px">Neural studio ovozi tayyor!</p>
+            <audio controls autoplay src="${url}"></audio>
+          </div>`;
+      } else {
+        const r = await fetch(`/api/files/${encodeURIComponent(filename)}/text`);
+        const d = await r.json();
+        body.innerHTML = `<pre class="pv-code">${esc(d.content)}</pre>`;
+      }
+      loadInfo();
+    }
+
+    document.getElementById("pv-mode-btn").onclick = async () => {
+      if (!currentPreview || currentPreview.type !== "html") return;
+      showHtmlAsCode = !showHtmlAsCode;
+      const btn = document.getElementById("pv-mode-btn");
+      const body = document.getElementById("pv-body");
+      if (showHtmlAsCode) {
+        btn.textContent = "👁 Ko'rish";
+        const r = await fetch(`/api/files/${encodeURIComponent(currentPreview.name)}/text`);
+        const d = await r.json();
+        body.innerHTML = `<pre class="pv-code">${esc(d.content)}</pre>`;
+      } else {
+        btn.textContent = "💻 Kod";
+        body.innerHTML = `<iframe class="pv-iframe" sandbox="allow-scripts" src="/api/files/${encodeURIComponent(currentPreview.name)}?t=${Date.now()}"></iframe>`;
+      }
+    };
+
+    function appendMessage(role, text, tools = []) {
+      const w = document.getElementById("welcome");
+      if (w) w.remove();
+      const box = document.getElementById("messages");
+      const row = document.createElement("div");
+      row.className = "msg-row";
+
+      if (tools.length) {
+        for (const t of tools) {
+          const card = document.createElement("div");
+          card.className = "tool-card";
+          const ico = { write_file: "📝", run_python: "🐍", web_search: "🌐", generate_image: "🎨", speak_voice: "🎙" }[t.tool] || "⚡";
+          let extra = "";
+          if (t.output) extra = `<div class="tc-out">${esc(t.output)}</div>`;
+          if (t.results && t.results.length) {
+            extra = `<div class="tc-links">${t.results.map(r => `<div>• ${r.url ? `<a class="tc-link" href="${esc(r.url)}" target="_blank">${esc(r.title)}</a>` : `<b>${esc(r.title)}</b>`} — <span style="color:#94a3b8">${esc((r.snippet||"").slice(0,140))}</span></div>`).join("")}</div>`;
+          }
+          card.innerHTML = `
+            <div class="tc-head">
+              <div class="tc-left"><span>${ico}</span><span>${esc(t.summary || t.tool)}</span></div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="tc-ok">${t.ok ? "✓ Bajarildi" : "⚠ Xato"}</span>
+                ${t.file ? `<button class="tc-open" data-open="${esc(t.file)}">👁 Ochish</button>` : ""}
+              </div>
+            </div>
+            ${extra}`;
+          card.querySelectorAll("[data-open]").forEach(b => {
+            b.onclick = () => {
+              openPreview(b.dataset.open);
+              if (window.innerWidth <= 980) document.getElementById("studio").classList.add("show-preview");
+            };
+          });
+          row.appendChild(card);
+        }
+      }
+
+      const bub = document.createElement("div");
+      bub.className = `bubble ${role}`;
+      bub.innerHTML = renderMd(text);
+      row.appendChild(bub);
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMsg(text) {
+      const msg = (text ?? document.getElementById("msg-input").value).trim();
+      if (!msg) return;
+      document.getElementById("msg-input").value = "";
+      appendMessage("user", msg);
+      const btn = document.getElementById("send-btn");
+      btn.disabled = true; btn.textContent = "⏳ Ishlamoqda...";
+
+      try {
+        const r = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ session_id: sessionId, message: msg }),
+        });
+        const d = await r.json();
+        appendMessage("assistant", d.reply || "Bajarildi!", d.tools || []);
+        renderFiles(d.files || []);
+        if (d.preview_file) openPreview(d.preview_file);
+      } catch (e) {
+        appendMessage("assistant", "⚠️ Server bilan aloqa uzildi.");
+      } finally {
+        btn.disabled = false; btn.textContent = "Yuborish →";
+      }
+    }
+
+    async function loadInfo() {
+      const r = await fetch("/api/info");
+      const d = await r.json();
+      document.getElementById("site-title").textContent = d.site_name || "ShohAI Studio";
+      const b = document.getElementById("engine-badge");
+      if (d.has_api_key && d.provider !== "none") {
+        b.textContent = `🧠 ${d.provider.toUpperCase()} SUPER-AGENT`;
+        b.classList.add("live");
+      } else {
+        b.textContent = "⚡ DEMO AGENT";
+        b.classList.remove("live");
+      }
+      renderFiles(d.files || []);
+    }
+
+    document.getElementById("send-btn").onclick = () => sendMsg();
+    document.getElementById("msg-input").addEventListener("keydown", e => { if (e.key === "Enter") sendMsg(); });
+    document.querySelectorAll(".starter").forEach(b => { b.onclick = () => sendMsg(b.dataset.prompt); });
+    document.getElementById("new-chat").onclick = () => {
+      sessionId = "s_" + Math.random().toString(36).slice(2, 9);
+      location.reload();
+    };
+
+    // Voice Input
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    document.getElementById("mic-btn").onclick = () => {
+      if (!SR) return alert("Ovozli kiritish uchun Chrome yoki Edge brauzeridan foydalaning!");
+      const rec = new SR();
+      rec.lang = "uz-UZ";
+      const mb = document.getElementById("mic-btn");
+      rec.onstart = () => mb.classList.add("on");
+      rec.onend = () => mb.classList.remove("on");
+      rec.onresult = (e) => {
+        const txt = e.results[0][0].transcript;
+        if (txt) sendMsg(txt);
+      };
+      rec.start();
+    };
+
+    // Mobile toggles
+    document.getElementById("mob-files").onclick = () => {
+      const s = document.getElementById("studio");
+      s.classList.remove("show-preview");
+      s.classList.toggle("show-files");
+    };
+    document.getElementById("mob-preview").onclick = () => {
+      const s = document.getElementById("studio");
+      s.classList.remove("show-files");
+      s.classList.toggle("show-preview");
+    };
+    document.getElementById("mob-close-pv").onclick = () => document.getElementById("studio").classList.remove("show-preview");
+
+    // Settings Modal
+    document.getElementById("open-settings").onclick = async () => {
+      const r = await fetch("/api/info");
+      const d = await r.json();
+      document.getElementById("cfg-name").value = d.site_name || "ShohAI Studio";
+      document.getElementById("cfg-provider").value = d.provider || "none";
+      document.getElementById("cfg-key").value = "";
+      document.getElementById("settings-modal").classList.remove("hidden");
+    };
+    document.getElementById("cfg-close").onclick = () => document.getElementById("settings-modal").classList.add("hidden");
+    document.getElementById("cfg-save").onclick = async () => {
+      await fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          site_name: document.getElementById("cfg-name").value.trim() || "ShohAI Studio",
+          provider: document.getElementById("cfg-provider").value,
+          api_key: document.getElementById("cfg-key").value.trim(),
+        }),
+      });
+      document.getElementById("settings-modal").classList.add("hidden");
+      loadInfo();
+    };
+
+    loadInfo();
+  </script>
+</body>
+</html>
